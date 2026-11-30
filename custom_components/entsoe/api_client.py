@@ -21,6 +21,14 @@ _LOGGER = logging.getLogger(__name__)
 API_URLS = ["https://web-api.tp.entsoe.eu/api", "https://external-api.tp.entsoe.eu/api"]
 DATETIMEFORMAT = "%Y%m%d%H00"
 
+# ENTSO-e API timeout settings, timeouts are pretty lax because the API can be slow
+API_TIMEOUT_TOTAL = 60  # seconds per request attempt
+API_TIMEOUT_CONNECT = 10  # seconds to establish the connection
+API_RETRIES = 2  # attempts per host, skipped for 401 and timeouts
+API_RETRY_BACKOFF = 2  # seconds between attempts
+API_BUDGET_MARGIN = 30  # slack on top of the per-host timeouts, for retries, XML parsing and scheduling
+API_TOTAL_BUDGET = API_TIMEOUT_TOTAL * len(API_URLS) + API_BUDGET_MARGIN # total budget (also used in coordinator.py)
+
 class EntsoeException(Exception):
     pass
 
@@ -43,25 +51,37 @@ class EntsoeClient:
         }
         params.update(base_params)
 
-        timeout = aiohttp.ClientTimeout(total=10, connect=5)
+        timeout = aiohttp.ClientTimeout(total=API_TIMEOUT_TOTAL, connect=API_TIMEOUT_CONNECT)
         last_error = None
         for url in API_URLS:
-            _LOGGER.debug(f"Performing request to {url} with params {params}")
-            async with aiohttp.ClientSession() as session:
+            for attempt in range(API_RETRIES):
+                _LOGGER.debug(f"Performing request to {url} with params { {**params, 'securityToken': '***'} }")
                 try:
                     async with aiohttp.ClientSession(timeout=timeout) as session:
-                      response = await session.get(url=url, params=params, raise_for_status=True)
-                      return await response.text()
+                        response = await session.get(url=url, params=params, raise_for_status=True)
+                        return await response.text()
                 except aiohttp.ClientResponseError as e:
                     if e.status == 401:
                         raise  # Don't retry on auth failures
-                    _LOGGER.info(e)
-                    continue
+                    last_error = e
+                except asyncio.TimeoutError as e:
+                    # Hanging host: retrying it is pointless, try the next URL
+                    # NOTE: keep this above "except ClientError", aiohttp's ServerTimeoutError subclasses both
+                    _LOGGER.info(f"Request to {url} timed out after {API_TIMEOUT_TOTAL}s, trying next endpoint")
+                    last_error = e
+                    break
                 except ClientError as e:
-                    _LOGGER.info(e)
-                    continue
+                    last_error = e
 
-        raise EntsoeException(f"All ENTSO-e API endpoints failed: {last_error}")
+                # aiohttp embeds the full URL, so strip off the token before printing it in the logs
+                _LOGGER.info(
+                    f"Request to {url} failed (attempt {attempt + 1}/{API_RETRIES}): "
+                    f"{str(last_error).replace(self.api_key, '***')}"
+                )
+                if attempt + 1 < API_RETRIES:
+                    await asyncio.sleep(API_RETRY_BACKOFF)
+
+        raise EntsoeException(f"All ENTSO-e API endpoints failed: {str(last_error).replace(self.api_key, '***')}")
 
     def _remove_namespace(self, tree):
         """Remove namespaces in the passed XML tree for easier tag searching."""

@@ -14,7 +14,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt
 from jinja2 import pass_context
 
-from .api_client import EntsoeClient
+from .api_client import API_TOTAL_BUDGET, EntsoeClient
 from .const import AREA_INFO, CALCULATION_MODE, DEFAULT_MODIFYER, ENERGY_SCALES
 from .utils import get_interval_minutes, bucket_time
 
@@ -160,7 +160,7 @@ class EntsoeCoordinator(DataUpdateCoordinator):
     # ENTSO: new prices using an async job
     async def fetch_prices(self, start_date, end_date):
         try:
-            async with async_timeout.timeout(10):
+            async with async_timeout.timeout(API_TOTAL_BUDGET):
                 client = EntsoeClient(api_key=self.api_key, period=self.period)
                 return await client.query_day_ahead_prices(
                     country_code=self.area, start=start_date, end=end_date

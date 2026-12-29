@@ -160,6 +160,9 @@ class EntsoeSensor(CoordinatorEntity, RestoreSensor):
     """Representation of a ENTSO-e sensor."""
 
     _attr_attribution = ATTRIBUTION
+    # Keep the combined series available to live charts without recording
+    # the same prices twice and exceeding Recorder's 16 KiB attribute limit.
+    _unrecorded_attributes = frozenset({"prices"})
 
     def __init__(
         self,

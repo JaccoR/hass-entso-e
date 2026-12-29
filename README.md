@@ -98,6 +98,9 @@ This means that the min price returned at 23:59 will  be based on the day x pric
 day x in this case is a random date like 2022-10-10 and day x+1 2022-10-11
 
 
+### Price history
+The average price sensor keeps `prices`, `prices_today` and `prices_tomorrow` available for live charts and automations. Recorder excludes the combined `prices` attribute so that overlapping lists of 15-minute prices do not exceed the per-state size limit. Use `prices_today` and `prices_tomorrow` for recorded history.
+
 ### ApexChart Graph
 Prices can be shown using the [ApexChart Graph Card](https://github.com/RomRider/apexcharts-card) like in the example above. The Lovelace code for this graph is given below:
 

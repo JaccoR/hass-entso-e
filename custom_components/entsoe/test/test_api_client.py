@@ -1,12 +1,10 @@
 import unittest
-
-import sys
-import os
-
-sys.path.append(os.path.abspath("..\\"))
-
-from api_client import EntsoeClient
 from datetime import datetime
+from pathlib import Path
+
+from custom_components.entsoe.api_client import EntsoeClient
+
+DATASETS = Path(__file__).parent / "datasets"
 
 
 class TestDocumentParsing(unittest.TestCase):
@@ -17,7 +15,7 @@ class TestDocumentParsing(unittest.TestCase):
         return super().setUp()
 
     def test_be_60m(self):
-        with open(".\\datasets\\BE_60M.xml") as f:
+        with open(DATASETS / "BE_60M.xml") as f:
             data = f.read()
 
         self.maxDiff = None
@@ -52,7 +50,7 @@ class TestDocumentParsing(unittest.TestCase):
         )
 
     def test_be_60m_15m_mix(self):
-        with open("./datasets/BE_60M_15M_mix.xml") as f:
+        with open(DATASETS / "BE_60M_15M_mix.xml") as f:
             data = f.read()
 
         self.maxDiff = None
@@ -140,7 +138,7 @@ class TestDocumentParsing(unittest.TestCase):
         )
 
     def test_de_60m_15m_overlap(self):
-        with open("./datasets/DE_60M_15M_overlap.xml") as f:
+        with open(DATASETS / "DE_60M_15M_overlap.xml") as f:
             data = f.read()
 
         self.maxDiff = None
@@ -203,7 +201,7 @@ class TestDocumentParsing(unittest.TestCase):
         )
 
     def test_be_15M_avg(self):
-        with open("./datasets/BE_15M_avg.xml") as f:
+        with open(DATASETS / "BE_15M_avg.xml") as f:
             data = f.read()
 
         self.maxDiff = None
@@ -213,9 +211,9 @@ class TestDocumentParsing(unittest.TestCase):
                 # part 1 - 15M resolution
                 datetime.fromisoformat("2024-10-05T22:00:00Z"): 39.06,  # average
                 datetime.fromisoformat("2024-10-05T23:00:00Z"): 44.22,  # average
-                datetime.fromisoformat("2024-10-06T00:00:00Z"): 36.30,  # average
-                datetime.fromisoformat("2024-10-06T01:00:00Z"): 36.30,  # extended
-                datetime.fromisoformat("2024-10-06T02:00:00Z"): 36.30,  # extended
+                datetime.fromisoformat("2024-10-06T00:00:00Z"): 36.30,  # 2 x 44.22, 2 x 28.37
+                datetime.fromisoformat("2024-10-06T01:00:00Z"): 28.37,  # position 11 continues to the period end
+                datetime.fromisoformat("2024-10-06T02:00:00Z"): 28.37,  # position 11 continues to the period end
                 # part 2 - 60M resolution
                 datetime.fromisoformat("2024-10-06T03:00:00Z"): 64.98,
                 datetime.fromisoformat("2024-10-06T04:00:00Z"): 64.98,  # extended
@@ -224,7 +222,7 @@ class TestDocumentParsing(unittest.TestCase):
         )
 
     def test_be_exact4(self):
-        with open("./datasets/BE_15M_exact4.xml") as f:
+        with open(DATASETS / "BE_15M_exact4.xml") as f:
             data = f.read()
 
         self.maxDiff = None

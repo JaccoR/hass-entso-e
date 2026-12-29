@@ -156,7 +156,9 @@ class EntsoeClient:
 
                 # Parse the resolution, we only support the 'PTxM' format
                 interval = get_interval_minutes(resolution)
-                data = self.process_points(period, start_time, interval)
+                # In A03 curves the final block lasts until the period ends.
+                block_end = end_time if timeseries.findtext("curveType") == "A03" else None
+                data = self.process_points(period, start_time, interval, block_end)
                 if resolution != self.configuration_period:
                     _LOGGER.debug(
                         f"Got {interval} minutes interval prices, but period is configured on {self.configuration_period} minutes. Averaging data into intervals of {self.configuration_period} minutes."
@@ -172,7 +174,8 @@ class EntsoeClient:
 
     # processing hourly prices info -> thats easy
     def process_points(
-            self, period: ET.Element, start_time: datetime, interval: int
+            self, period: ET.Element, start_time: datetime, interval: int,
+            block_end: datetime | None = None,
     ) -> dict:
         _LOGGER.debug(f"Processing prices based on interval {interval} minutes")
         # Extract (position, price) pairs
@@ -185,7 +188,11 @@ class EntsoeClient:
 
         data = {}
         last_price = None
-        for pos in range(points[0][0], points[-1][0] + 1):
+        last_position = points[-1][0]
+        if block_end is not None:
+            intervals = (block_end - start_time) // timedelta(minutes=interval)
+            last_position = max(last_position, intervals)
+        for pos in range(points[0][0], last_position + 1):
             if points and pos == points[0][0]:
                 last_price = points.pop(0)[1]
             data[start_time + timedelta(minutes=(pos - 1) * interval)] = last_price
